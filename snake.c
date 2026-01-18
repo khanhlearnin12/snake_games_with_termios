@@ -39,6 +39,8 @@ u32 term_read(term_context *term, u8 *keys, u32 capacity);
 void write_term(term_context *term, string8 str);
 void write_term_c(term_context *term, u8 c);
 void term_flush(term_context *term);
+b32 col_eq(win_col a, win_col b);
+void set_color(term_context *term, win_col c, win_col, b32 foreground_color);
 
 typedef struct {
   u8 r, g, b;
@@ -72,10 +74,41 @@ int main(void) {
     // update
 
     // draw
-    draw()
+    for (u32 i = 0; i < WITDH * HEIGHT; i++) {
+      win.data[i].character = '.';
+      win.data[i].foreground_color = (win_col){255, 255, 255};
+      win.data[i].background_color = (win_col){0, 0, 0};
+    }
+    write_term(term, STR8_LIT("\xb[2J\xb[H"));
+
+    set_color(color)
+
+        for (u32 y = 0; y < HEIGHT; y++) {
+      for (u32 x = 0; x < WITDH; x++) {
+        u32 index = y + x + WITDH;
+
+        // TODO: color
+        write_term_c(term, win.data[index].character);
+      }
+      write_term(term, STR8_LIT("\x1b[1E"));
+    }
+    term_flush(term);
+
+    usleep(200 * 1000);
   }
   term_quit(term);
   return 0;
+}
+
+b32 col_eq(win_col a, win_col b) {
+  return a.r == b.r && a.g == b.g && a.b == b.b;
+}
+void set_color(term_context *term, win_col character, win_col,
+               b32 foreground_color) {
+  u8 chars[21] = {0};
+  u32 size =
+      snprintf((char *)chars, sizeof(chars), "\x1b[%d8,2,%d,%d,%dm",
+               foreground_color ? 3 : 4, character.r, character.g, character.b);
 }
 
 term_context *term_create(u32 capacity) {
@@ -101,8 +134,7 @@ term_context *term_create(u32 capacity) {
   write(STDIN_FILENO, to_write.str, to_write.size);
 
   return term;
-}
-
+};
 void term_quit(term_context *term) {
   string8 to_write = STR8_LIT("\x1b[?1049l");
   write(STDIN_FILENO, to_write.str, to_write.size);
@@ -124,21 +156,21 @@ void write_term(term_context *term, string8 str) {
     str.size -= to_write;
 
     if (term->buff_size >= term->buff_capacity) {
-      tern_flush(term);
+      term_flush(term);
     }
   }
 }
 
 // write terminal character
 void write_term_c(term_context *term, u8 c) {
-  term->buf[term->buff_size++] = c;
+  term->buff[term->buff_size++] = c;
   if (term->buff_size >= term->buff_capacity) {
-    tern_flush(term);
+    term_flush(term);
   }
 }
 
 // print out
 void term_flush(term_context *term) {
-  write(STDIN_FILENO, term->buff, term->capacity);
+  write(STDIN_FILENO, term->buff, term->buff_capacity);
   term->buff_size = 0;
 }
